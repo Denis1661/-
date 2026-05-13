@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Block Blast Ultimate Edition</title>
+    <!-- 
+        ЧАСТИНА 1: CSS (СТИЛІЗАЦІЯ) 
+        Тут налаштовується зовнішній вигляд, кольори блоків та анімації.
+    -->
+    <style>
+        :root {
+            --bg-main: #0f172a;
+            --grid-bg: #1e293b;
+            --cell-empty: #334155;
+            --text-primary: #f8fafc;
+            --accent: #38bdf8;
+            /* Кольори для різних типів блоків */
+            --clr-1: #ef4444; /* Червоний */
+            --clr-2: #22c55e; /* Зелений */
+            --clr-3: #3b82f6; /* Синій */
+            --clr-4: #eab308; /* Жовтий */
+            --clr-5: #a855f7; /* Фіолетовий */
+            --clr-6: #f97316; /* Помаранчевий */
+            --clr-7: #06b6d4; /* Бірюзовий */
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Заголовок та Рахунок */
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .score-container {
+            display: flex;
+            gap: 30px;
+            font-size: 20px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #score, #best-score {
+            color: var(--accent);
+            font-size: 28px;
+        }
+
+        /* Ігрове поле */
+        #game-board {
+            position: relative;
+            background-color: var(--grid-bg);
+            padding: 12px;
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 0 10px rgba(255,255,255,0.05);
+            display: grid;
+            grid-template-columns: repeat(8, 48px);
+            grid-template-rows: repeat(8, 48px);
+            gap: 6px;
+        }
+
+        .cell {
+            width: 48px;
+            height: 48px;
+            background-color: var(--cell-empty);
+            border-radius: 6px;
+            transition: background-color 0.2s, transform 0.2s;
+        }
+
+        .cell.filled {
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2), inset 0 2px 4px rgba(255,255,255,0.3);
+        }
+
+        /* Секція фігур для вибору */
+        #pieces-shelf {
+            margin-top: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            min-height: 140px;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .piece-container {
+            width: 120px;
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .piece-container:active {
+            cursor: grabbing;
+        }
+
+        .piece-grid {
+            display: grid;
+            gap: 3px;
+        }
+
+        .p-cell {
+            width: 24px;
+            height: 24px;
+            border-radius: 3px;
+        }
+
+        /* Класи кольорів */
+        .c1 { background-color: var(--clr-1); }
+        .c2 { background-color: var(--clr-2); }
+        .c3 { background-color: var(--clr-3); }
+        .c4 { background-color: var(--clr-4); }
+        .c5 { background-color: var(--clr-5); }
+        .c6 { background-color: var(--clr-6); }
+        .c7 { background-color: var(--clr-7); }
+
+        /* Ефекти перетягування */
+        .dragging {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            transform: scale(1.6); /* Збільшення при перетягуванні */
+            opacity: 0.9;
+        }
+
+        .invisible {
+            opacity: 0.2;
+        }
+
+        /* Анімація зникнення ліній */
+        @keyframes clear-pop {
+            0% { transform: scale(1); filter: brightness(2); }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        .clearing {
+            animation: clear-pop 0.4s forwards;
+        }
+
+        /* Game Over Екран */
+        #overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.95);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            backdrop-filter: blur(8px);
+        }
+
+        #overlay h2 {
+            font-size: 48px;
+            margin-bottom: 10px;
+            color: var(--clr-1);
+        }
+
+        .btn-restart {
+            background: var(--accent);
+            color: var(--bg-main);
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 30px;
+            transition: transform 0.2s;
+        }
+
+        .btn-restart:hover {
+            transform: scale(1.05);
+        }
+
+        /* Адаптивність для малих екранів */
+        @media (max-width: 480px) {
+            #game-board {
+                grid-template-columns: repeat(8, 38px);
+                grid-template-rows: repeat(8, 38px);
+                gap: 4px;
+            }
+            .cell {
+                width: 38px;
+                height: 38px;
+            }
+            .piece-container {
+                width: 90px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 
+        ЧАСТИНА 2: HTML (СТРУКТУРА) 
+    -->
+    <div class="header">
+        <h1>BLOCK BLAST</h1>
+        <div class="score-container">
+            <div>Score: <span id="score">0</span></div>
+            <div>Best: <span id="best-score">0</span></div>
+        </div>
+    </div>
+
+    <div id="game-board">
+        <!-- Клітинки будуть згенеровані JS -->
+    </div>
+
+    <div id="pieces-shelf">
+        <!-- Фігури для вибору з'являться тут -->
+    </div>
+
+    <div id="overlay">
+        <h2>GAME OVER</h2>
+        <p>Your Final Score: <span id="final-score">0</span></p>
+        <button class="btn-restart" onclick="Game.restart()">PLAY AGAIN</button>
+    </div>
+
+    <!-- 
+        ЧАСТИНА 3: JAVASCRIPT (ЛОГІКА)
+    -->
+    <script>
+        /**
+         * Глобальний об'єкт гри для уникнення конфліктів імен
+         */
+        const Game = {
+            size: 8,
+            score: 0,
+            bestScore: parseInt(localStorage.getItem('bb_best')) || 0,
+            grid: [], // 0 = empty, 1-7 = color index
+            activePieces: [],
+            
+            // Конфігурація фігур
+            shapes: [
+                { s: [[1]], c: 1 }, // Точка
+                { s: [[1,1]], c: 2 }, // Дует
+                { s: [[1,1,1]], c: 3 }, // Тріо
+                { s: [[1,1,1,1]], c: 6 }, // I-блок
+                { s: [[1,1],[1,1]], c: 4 }, // Квадрат
+                { s: [[1,1,1],[0,1,0]], c: 5 }, // T-блок
+                { s: [[1,0],[1,0],[1,1]], c: 7 }, // L-блок
+                { s: [[0,1],[0,1],[1,1]], c: 7 }, // J-блок
+                { s: [[1,1,0],[0,1,1]], c: 2 }, // Z-блок
+                { s: [[1,1,1],[1,0,0],[1,0,0]], c: 1 }, // Великий кут
+                { s: [[1,1,1],[1,1,1],[1,1,1]], c: 4 }, // 3x3 Блок
+                { s: [[1,1],[1,1],[1,1]], c: 3 }, // 2x3 Прямокутник
+            ],
+
+            init() {
+                this.createGrid();
+                this.generateNewPieces();
+                document.getElementById('best-score').textContent = this.bestScore;
+                this.setupGlobalEvents();
+            },
+
+            createGrid() {
+                const board = document.getElementById('game-board');
+                board.innerHTML = '';
+                this.grid = [];
+                for (let r = 0; r < this.size; r++) {
+                    this.grid[r] = [];
+                    for (let c = 0; c < this.size; c++) {
+                        this.grid[r][c] = 0;
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.id = `cell-${r}-${c}`;
+                        board.appendChild(cell);
+                    }
+                }
+            },
+
+            generateNewPieces() {
+                const shelf = document.getElementById('pieces-shelf');
+                shelf.innerHTML = '';
+                this.activePieces = [];
+
+                for (let i = 0; i < 3; i++) {
+                    const randomType = this.shapes[Math.floor(Math.random() * this.shapes.length)];
+                    const piece = {
+                        id: i,
+                        shape: randomType.s,
+                        color: randomType.c,
+                        placed: false
+                    };
+                    this.activePieces.push(piece);
+                    shelf.appendChild(this.createPieceDOM(piece));
+                }
+                this.checkGameOver();
+            },
+
+            createPieceDOM(piece) {
+                const container = document.createElement('div');
+                container.className = 'piece-container';
+                container.dataset.id = piece.id;
+
+                const gridEl = document.createElement('div');
+                gridEl.className = 'piece-grid';
+                gridEl.style.gridTemplateColumns = `repeat(${piece.shape[0].length}, 24px)`;
+
+                piece.shape.forEach(row => {
+                    row.forEach(val => {
+                        const cell = document.createElement('div');
+                        cell.className = 'p-cell' + (val ? ` c${piece.color}` : '');
+                        gridEl.appendChild(cell);
+                    });
+                });
+
+                container.appendChild(gridEl);
+                this.attachDragEvents(container, piece);
+                return container;
+            },
+
+            attachDragEvents(el, piece) {
+                let isDragging = false;
+                let ghost = null;
+                let startX, startY;
+
+                const onStart = (e) => {
+                    isDragging = true;
+                    const touch = e.type === 'touchstart' ? e.touches[0] : e;
+                    startX = touch.clientX;
+                    startY = touch.clientY;
+
+                    ghost = el.cloneNode(true);
+                    ghost.classList.add('dragging');
+                    document.body.appendChild(ghost);
+                    
+                    // Зміщуємо фігуру вгору, щоб її було видно над пальцем
+                    const rect = el.getBoundingClientRect();
+                    const shiftY = e.type === 'touchstart' ? 100 : 0;
+                    ghost.style.left = rect.left + 'px';
+                    ghost.style.top = (rect.top - shiftY) + 'px';
+
+                    el.classList.add('invisible');
+                };
+
+                const onMove = (e) => {
+                    if (!isDragging) return;
+                    const touch = e.type === 'touchmove' ? e.touches[0] : e;
+                    const deltaX = touch.clientX - startX;
+                    const deltaY = touch.clientY - startY;
+
+                    const rect = el.getBoundingClientRect();
+                    const shiftY = e.type === 'touchmove' ? 100 : 0;
+                    ghost.style.left = (rect.left + deltaX) + 'px';
+                    ghost.style.top = (rect.top + deltaY - shiftY) + 'px';
+                };
+
+                const onEnd = (e) => {
+                    if (!isDragging) return;
+                    isDragging = false;
+                    
+                    const ghostRect = ghost.getBoundingClientRect();
+                    const boardRect = document.getElementById('game-board').getBoundingClientRect();
+                    
+                    // Розрахунок позиції на сітці
+                    // Беремо центр верхньої лівої клітинки фігури
+                    const cellSize = boardRect.width / 8;
+                    const col = Math.round((ghostRect.left - boardRect.left) / cellSize);
+                    const row = Math.round((ghostRect.top - boardRect.top) / cellSize);
+
+                    if (this.canPlace(piece.shape, row, col)) {
+                        this.placePiece(piece, row, col);
+                        el.remove();
+                        this.activePieces = this.activePieces.filter(p => p.id !== piece.id);
+                        if (this.activePieces.length === 0) this.generateNewPieces();
+                    } else {
+                        el.classList.remove('invisible');
+                    }
+
+                    ghost.remove();
+                };
+
+                el.addEventListener('mousedown', onStart);
+                el.addEventListener('touchstart', (e) => { e.preventDefault(); onStart(e); }, {passive: false});
+                
+                window.addEventListener('mousemove', onMove);
+                window.addEventListener('touchmove', onMove, {passive: false});
+                
+                window.addEventListener('mouseup', onEnd);
+                window.addEventListener('touchend', onEnd);
+            },
+
+            canPlace(shape, startRow, startCol) {
+                for (let r = 0; r < shape.length; r++) {
+                    for (let c = 0; c < shape[r].length; c++) {
+                        if (shape[r][c] === 0) continue;
+                        const targetR = startRow + r;
+                        const targetC = startCol + c;
+                        
+                        if (targetR < 0 || targetR >= this.size || targetC < 0 || targetC >= this.size) return false;
+                        if (this.grid[targetR][targetC] !== 0) return false;
+                    }
+                }
+                return true;
+            },
+
+            placePiece(piece, startRow, startCol) {
+                piece.shape.forEach((row, r) => {
+                    row.forEach((val, c) => {
+                        if (val) {
+                            const tr = startRow + r;
+                            const tc = startCol + c;
+                            this.grid[tr][tc] = piece.color;
+                            const cell = document.getElementById(`cell-${tr}-${tc}`);
+                            cell.className = `cell filled c${piece.color}`;
+                        }
+                    });
+                });
+
+                this.updateScore(piece.shape.flat().filter(x => x).length);
+                this.checkLines();
+            },
+
+            checkLines() {
+                let fullRows = [];
+                let fullCols = [];
+
+                // Знаходимо повні рядки
+                for (let r = 0; r < this.size; r++) {
+                    if (this.grid[r].every(v => v !== 0)) fullRows.push(r);
+                }
+
+                // Знаходимо повні стовпці
+                for (let c = 0; c < this.size; c++) {
+                    let colFull = true;
+                    for (let r = 0; r < this.size; r++) {
+                        if (this.grid[r][c] === 0) { colFull = false; break; }
+                    }
+                    if (colFull) fullCols.push(c);
+                }
+
+                if (fullRows.length > 0 || fullCols.length > 0) {
+                    this.clearLines(fullRows, fullCols);
+                }
+            },
+
+            clearLines(rows, cols) {
+                const cellsToClear = new Set();
+                rows.forEach(r => { for(let c=0; c<8; c++) cellsToClear.add(`${r}-${c}`); });
+                cols.forEach(c => { for(let r=0; r<8; r++) cellsToClear.add(`${r}-${c}`); });
+
+                cellsToClear.forEach(coord => {
+                    const [r, c] = coord.split('-').map(Number);
+                    this.grid[r][c] = 0;
+                    const dom = document.getElementById(`cell-${r}-${c}`);
+                    dom.classList.add('clearing');
+                    setTimeout(() => {
+                        dom.className = 'cell';
+                    }, 400);
+                });
+
+                // Бонус за комбо
+                const combo = rows.length + cols.length;
+                this.updateScore(combo * 100 * combo);
+            },
+
+            updateScore(points) {
+                this.score += points;
+                document.getElementById('score').textContent = this.score;
+                if (this.score > this.bestScore) {
+                    this.bestScore = this.score;
+                    document.getElementById('best-score').textContent = this.bestScore;
+                    localStorage.setItem('bb_best', this.bestScore);
+                }
+            },
+
+            checkGameOver() {
+                // Перевірка, чи можна поставити ХОЧА Б ОДНУ з фігур, що залишились
+                const canStillPlay = this.activePieces.some(piece => {
+                    for (let r = 0; r < this.size; r++) {
+                        for (let c = 0; c < this.size; c++) {
+                            if (this.canPlace(piece.shape, r, c)) return true;
+                        }
+                    }
+                    return false;
+                });
+
+                if (!canStillPlay && this.activePieces.length > 0) {
+                    setTimeout(() => {
+                        document.getElementById('final-score').textContent = this.score;
+                        document.getElementById('overlay').style.display = 'flex';
+                    }, 1000);
+                }
+            },
+
+            restart() {
+                this.score = 0;
+                document.getElementById('score').textContent = '0';
+                document.getElementById('overlay').style.display = 'none';
+                this.createGrid();
+                this.generateNewPieces();
+            },
+
+            setupGlobalEvents() {
+                // Заборона контекстного меню для кращого досвіду на мобільних
+                window.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); return false; };
+            }
+        };
+
+        // Запуск гри при завантаженні
+        window.onload = () => Game.init();
+    </script>
+</body>
+</html>
